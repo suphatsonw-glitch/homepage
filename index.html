@@ -75,6 +75,13 @@ input:focus{outline:3px solid #22a050;outline-offset:1px}
 .more{display:flex;flex-direction:column;gap:10px;animation:moreIn .25s ease both}.more[hidden]{display:none}
 .more .choice{min-height:64px}.more .ci{width:42px;height:42px;font-size:22px}.more .ct b{font-size:16.5px}
 @keyframes moreIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.pinmo{position:fixed;inset:0;z-index:100;background:rgba(10,30,15,.55);display:grid;place-items:center;padding:20px}
+.pinbox{background:#fff;color:#1b2a1d;border-radius:18px;padding:22px 20px;width:100%;max-width:320px;text-align:center;display:flex;flex-direction:column;gap:6px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.pinic{font-size:34px}.pinbox b{font-size:18px}.pinbox small{color:#5d6f60}
+.pinbox input{margin-top:8px;font-size:22px;letter-spacing:6px;text-align:center;padding:10px;border:2px solid #cfe0d0;border-radius:12px;outline:none}
+.pinbox input:focus{border-color:#2e7d32}.pinerr{color:#c62828;min-height:18px;margin:2px 0;font-size:13px}
+.pinbt{display:flex;gap:8px}.pinbt button{flex:1;border:0;border-radius:10px;padding:11px;font:inherit;font-weight:600;cursor:pointer}
+.pinno{background:#eef3ee;color:#2e7d32}.pinok{background:#2e7d32;color:#fff}
 </style>
 </head>
 <body>
@@ -160,12 +167,31 @@ function render(){
   var g=document.getElementById("list"),m=document.getElementById("more"),mb=document.getElementById("moreBtn");g.innerHTML="";m.innerHTML="";
   var more=APPS.filter(function(a){return a.g==="more";});
   APPS.forEach(function(a){(a.g==="more"?m:g).appendChild(card(a));});
-  var open=false;try{open=localStorage.getItem(MORE_KEY)==="1";}catch(e){}
+  var open=false;try{open=localStorage.getItem(MORE_KEY)==="1"&&unlocked();}catch(e){}
   m.hidden=!open;mb.setAttribute("aria-expanded",open?"true":"false");
-  mb.innerHTML='<span class="mi">'+(open?"−":"＋")+'</span><span class="mt">แอปเพิ่มเติม</span><span class="mc">'+more.length+' แอป</span><span class="mv">'+(open?"▲":"▼")+'</span>';
+  mb.innerHTML='<span class="mi">'+(open?"−":"＋")+'</span><span class="mt">'+(unlocked()?'':'🔒 ')+'แอปเพิ่มเติม</span><span class="mc">'+more.length+' แอป</span><span class="mv">'+(open?"▲":"▼")+'</span>';
+}
+/* แอปเพิ่มเติม: ต้องใส่รหัสก่อน · จำไว้จนกว่าจะปิดแอป/แท็บแล้วเปิดใหม่ (sessionStorage) */
+var MORE_PIN_H="b005f224",UNLOCK_KEY="hub-more-unlock";
+function pinHash(s){var h=0x811c9dc5;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16)}
+function unlocked(){try{return sessionStorage.getItem(UNLOCK_KEY)==="1"}catch(e){return false}}
+function askPin(done){
+  var o=document.createElement("div");o.className="pinmo";
+  o.innerHTML='<div class="pinbox" role="dialog" aria-modal="true" aria-label="ใส่รหัส"><div class="pinic">🔒</div><b>แอปเพิ่มเติม</b><small>ใส่รหัสเพื่อดูแอปที่เหลือ</small>'+
+    '<input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••"><p class="pinerr" id="pinErr"></p>'+
+    '<div class="pinbt"><button type="button" class="pinno">ยกเลิก</button><button type="button" class="pinok">ตกลง</button></div></div>';
+  document.body.appendChild(o);
+  var inp=o.querySelector("#pinIn"),close=function(){o.remove()};
+  var check=function(){if(pinHash(inp.value.trim())===MORE_PIN_H){try{sessionStorage.setItem(UNLOCK_KEY,"1")}catch(e){}close();done()}else{o.querySelector("#pinErr").textContent="รหัสไม่ถูกต้อง";inp.value="";inp.focus()}};
+  o.querySelector(".pinok").onclick=check;o.querySelector(".pinno").onclick=close;
+  o.addEventListener("click",function(e){if(e.target===o)close()});
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter")check();if(e.key==="Escape")close()});
+  inp.addEventListener("input",function(){if(inp.value.length>=4&&pinHash(inp.value.trim())===MORE_PIN_H)check()});
+  setTimeout(function(){inp.focus()},50);
 }
 document.getElementById("moreBtn").addEventListener("click",function(){
   var m=document.getElementById("more"),open=m.hidden;
+  if(open&&!unlocked()){askPin(function(){try{localStorage.setItem(MORE_KEY,"1")}catch(e){}render();var mm=document.getElementById("more");mm.firstChild&&mm.firstChild.scrollIntoView({behavior:"smooth",block:"nearest"})});return}
   try{localStorage.setItem(MORE_KEY,open?"1":"0");}catch(e){}
   render(); if(open) m.firstChild&&m.firstChild.scrollIntoView({behavior:"smooth",block:"nearest"});
 });
